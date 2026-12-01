@@ -1,0 +1,8 @@
+docker/secrets/
+*.pem
+*.key
+__pycashe__/
+*.pyc
+.venv/
+docs/superpowers
+

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Users · Bank admin{% endblock %}
+{% block content %}
+<h1>Users</h1>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ search }}" placeholder="username contains...">
+  <button>Search</button>
+</form>
+
+<table>
+  <tr><th>Username</th><th class="num">Balance</th><th class="num">Debt</th><th></th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.username }}</td>
+    <td class="num">{{ row.own }}</td>
+    <td class="num">{{ row.debt }}</td>
+    <td><a href="{{ url_for('transfers', user=row.username) }}">transfers</a></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">No users found.</td></tr>
+  {% endfor %}
+</table>
+<p>Showing up to 200 users.</p>
+{% endblock %}

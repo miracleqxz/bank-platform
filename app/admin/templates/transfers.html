@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Transfers · Bank admin{% endblock %}
+{% block content %}
+<h1>Transfers</h1>
+
+{% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
+
+<form class="filters" method="get">
+  <select name="status">
+    <option value="">any status</option>
+    {% for s in statuses %}
+    <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <input name="user" value="{{ user }}" placeholder="username">
+  <label><input type="checkbox" name="stuck" value="1" {% if only_stuck %}checked{% endif %}> only stuck</label>
+  <button>Filter</button>
+</form>
+
+<table>
+  <tr>
+    <th>Created</th><th>ID</th><th>From</th><th>To</th>
+    <th class="num">Amount</th><th class="num">Fee</th><th>Status</th><th>Reason</th><th></th>
+  </tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+    <td><code>{{ row.id }}</code></td>
+    <td>{{ row.from_user }}</td>
+    <td>{{ row.to_user }}</td>
+    <td class="num">{{ row.amount }}</td>
+    <td class="num">{{ row.fee }}</td>
+    <td class="status-{{ row.status }}">{{ row.status }}{% if row.stuck %} (stuck){% endif %}</td>
+    <td>{{ row.failure_reason or "" }}</td>
+    <td>
+      {% if row.stuck %}
+      <form method="post" action="{{ url_for('requeue', transfer_id=row.id) }}">
+        <button>Re-queue</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9">No transfers found.</td></tr>
+  {% endfor %}
+</table>
+<p>Showing the latest 200 transfers.</p>
+{% endblock %}

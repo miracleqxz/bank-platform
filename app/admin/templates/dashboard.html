@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<h2>Accounts</h2>
+<div class="cards">
+  <div class="card"><div class="label">Users</div><div class="value">{{ totals.users }}</div></div>
+  <div class="card"><div class="label">Money on user accounts</div><div class="value">{{ totals.money }}</div></div>
+  <div class="card"><div class="label">Outstanding loans</div><div class="value">{{ totals.debt }}</div></div>
+  <div class="card"><div class="label">Fees collected (BANK)</div><div class="value">{{ fees }}</div></div>
+</div>
+
+<h2>Transfers</h2>
+<div class="cards">
+  {% for status, count in by_status.items() %}
+  <div class="card">
+    <div class="label"><a href="{{ url_for('transfers', status=status) }}">{{ status }}</a></div>
+    <div class="value status-{{ status }}">{{ count }}</div>
+  </div>
+  {% endfor %}
+  <div class="card">
+    <div class="label"><a href="{{ url_for('transfers', stuck='1') }}">stuck (pending &gt; {{ stuck_after }}s)</a></div>
+    <div class="value {% if stuck %}warn{% endif %}">{{ stuck }}</div>
+  </div>
+</div>
+{% endblock %}

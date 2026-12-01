@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Bank admin{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+    header { background: #24292f; color: #fff; padding: 12px 24px; display: flex; gap: 24px; align-items: center; }
+    header a { color: #fff; text-decoration: none; }
+    header .who { margin-left: auto; font-size: 13px; opacity: .8; }
+    main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .card { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 16px; }
+    .card .label { font-size: 13px; color: #59636e; }
+    .card .value { font-size: 24px; font-weight: 600; margin-top: 4px; }
+    .warn { color: #9a6700; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d0d7de; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eaeef2; font-size: 14px; }
+    th { background: #f6f8fa; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    code { font-size: 12px; }
+    form.filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    input, select, button { font: inherit; padding: 6px 10px; }
+    .notice { background: #ddf4ff; border: 1px solid #54aeff; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    .status-pending { color: #9a6700; } .status-completed { color: #1a7f37; } .status-failed { color: #d1242f; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Bank admin</strong>
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('users') }}">Users</a>
+    <a href="{{ url_for('transfers') }}">Transfers</a>
+    <span class="who">{{ admin_user }} · your IP: {{ client_ip }}</span>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
