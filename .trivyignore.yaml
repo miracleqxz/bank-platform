@@ -1,0 +1,20 @@
+---
+vulnerabilities:
+  - id: CVE-2026-124851
+    statement: libzstd1 in the python:3.13-slim base image; fixed in Debian deb13u1, waiting for a new base digest
+    expired_at: 2026-12-16
+  - id: CVE-2026-114613
+    statement: msgpack vendored inside pip from the base image; pip is not used at runtime; fixed in pip 26.3
+    expired_at: 2026-12-31
+  - id: GHSA-6v7p-g79w-8964
+    statement: msgpack vendored inside pip from the base image; pip is not used at runtime; fixed in pip 26.3
+    expired_at: 2026-12-31
+  - id: CVE-2026-97687
+    statement: urllib3 vendored inside pip from the base image; pip is not used at runtime; fixed in pip 26.3
+    expired_at: 2026-12-31
+  - id: CVE-2026-97689
+    statement: urllib3 vendored inside pip from the base image; pip is not used at runtime; fixed in pip 26.3
+    expired_at: 2026-12-31
+  - id: CVE-2025-47273
+    statement: setuptools vendored inside pip from the base image; pip is not used at runtime; not fixed in pip 26.3
+    expired_at: 2027-03-01
