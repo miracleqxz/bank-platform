@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Project image tags pinned to a commit SHA"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''ghcr\.io/miracleqxz/bank-platform/[a-z-]+:[0-9a-f]{40}\b''']
