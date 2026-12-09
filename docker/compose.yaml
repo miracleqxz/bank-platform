@@ -1,0 +1,423 @@
+---
+name: bank
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+    compress: "true"
+
+services:
+  postgres:
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /run/postgresql:size=1m
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges]
+    environment:
+      POSTGRES_DB: bankapi
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+      - db_migrate_password
+      - db_api_password
+      - db_worker_password
+      - db_admin_password
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "bankapi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    configs:
+      - source: rabbitmq_conf
+        target: /etc/rabbitmq/conf.d/10-bank.conf
+      - source: rabbitmq_topology
+        target: /etc/rabbitmq/definitions/10-topology.json
+    secrets:
+      - source: rabbitmq_users
+        target: /etc/rabbitmq/definitions/20-users.json
+    networks:
+      - mq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+        reservations:
+          cpus: "0.1"
+          memory: 32M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+    volumes:
+      - mailpit-data:/data
+    networks:
+      - mail
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  migrate:
+    image: ghcr.io/miracleqxz/bank-platform/api:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    command: ["python", "migrate.py"]
+    restart: "no"
+    logging: *default-logging
+    stop_grace_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - db
+    environment:
+      DB_HOST: postgres
+      DB_USER: bank_migrate
+      DB_PASSWORD_FILE: /run/secrets/db_migrate_password
+      DB_SSLMODE: disable
+    secrets:
+      - db_migrate_password
+
+  api:
+    image: ghcr.io/miracleqxz/bank-platform/api:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 256M
+        reservations:
+          cpus: "0.5"
+          memory: 128M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment:
+      DB_HOST: postgres
+      DB_USER: bank_api
+      DB_PASSWORD_FILE: /run/secrets/db_api_password
+      DB_SSLMODE: disable
+      RABBITMQ_USER: api
+      RABBITMQ_PASSWORD_FILE: /run/secrets/mq_api_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - proxy
+      - db
+      - mq
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/readyz', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    secrets:
+      - db_api_password
+      - mq_api_password
+
+  transfer-worker:
+    image: ghcr.io/miracleqxz/bank-platform/transfer-worker:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment:
+      DB_HOST: postgres
+      DB_USER: bank_worker
+      DB_PASSWORD_FILE: /run/secrets/db_worker_password
+      DB_SSLMODE: disable
+      RABBITMQ_USER: transfer-worker
+      RABBITMQ_PASSWORD_FILE: /run/secrets/mq_worker_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - db
+      - mq
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    secrets:
+      - db_worker_password
+      - mq_worker_password
+
+  notifier:
+    image: ghcr.io/miracleqxz/bank-platform/notifier:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment:
+      RABBITMQ_USER: notifier
+      RABBITMQ_PASSWORD_FILE: /run/secrets/mq_notifier_password
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - mq
+      - mail
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    secrets:
+      - mq_notifier_password
+
+  admin:
+    image: ghcr.io/miracleqxz/bank-platform/admin:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 192M
+        reservations:
+          cpus: "0.25"
+          memory: 96M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment:
+      ADMIN_USER: admin
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      DB_HOST: postgres
+      DB_USER: bank_admin
+      DB_PASSWORD_FILE: /run/secrets/db_admin_password
+      DB_SSLMODE: disable
+      RABBITMQ_USER: admin
+      RABBITMQ_PASSWORD_FILE: /run/secrets/mq_admin_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - db
+      - mq
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    secrets:
+      - admin_password
+      - db_admin_password
+      - mq_admin_password
+
+  proxy:
+    image: ghcr.io/miracleqxz/bank-platform/proxy:028236bbe492591e5e7aec9f6a5db8804b67b062
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:8080"
+    networks:
+      - edge
+      - proxy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://127.0.0.1:8081/healthz",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+networks:
+  edge:
+  proxy:
+    internal: true
+  db:
+    internal: true
+  mq:
+    internal: true
+  mail:
+    internal: true
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  mailpit-data:
+
+configs:
+  rabbitmq_conf:
+    file: ./rabbitmq/rabbitmq.conf
+  rabbitmq_topology:
+    file: ./rabbitmq/definitions.json
+
+secrets:
+  rabbitmq_users:
+    file: ./secrets/rabbitmq_users.json
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  db_migrate_password:
+    file: ./secrets/db_migrate_password.txt
+  db_api_password:
+    file: ./secrets/db_api_password.txt
+  db_worker_password:
+    file: ./secrets/db_worker_password.txt
+  db_admin_password:
+    file: ./secrets/db_admin_password.txt
+  mq_api_password:
+    file: ./secrets/mq_api_password.txt
+  mq_worker_password:
+    file: ./secrets/mq_worker_password.txt
+  mq_notifier_password:
+    file: ./secrets/mq_notifier_password.txt
+  mq_admin_password:
+    file: ./secrets/mq_admin_password.txt
+  admin_password:
+    file: ./secrets/admin_password.txt
