@@ -18,3 +18,21 @@ vulnerabilities:
   - id: CVE-2025-47273
     statement: setuptools vendored inside pip from the base image; pip is not used at runtime; not fixed in pip 26.3
     expired_at: 2027-03-01
+  - id: CVE-2026-113425
+    statement: nginx mail proxy; the proxy image has no mail block; fixed in nginx 1.30.7, waiting for the base image
+    expired_at: 2026-12-23
+  - id: CVE-2026-121810
+    statement: nginx HTTP/3; QUIC is not enabled in nginx.conf; fixed in nginx 1.30.7, waiting for the base image
+    expired_at: 2026-12-23
+  - id: CVE-2026-123007
+    statement: nginx HTTP/2; http2 is not enabled in nginx.conf; fixed in nginx 1.30.7, waiting for the base image
+    expired_at: 2026-12-23
+  - id: CVE-2026-123633
+    statement: nginx HTTP/2; http2 is not enabled in nginx.conf; fixed in nginx 1.30.7, waiting for the base image
+    expired_at: 2026-12-23
+  - id: CVE-2026-123634
+    statement: nginx resolver; no resolver directive in nginx.conf; fixed in nginx 1.30.7, waiting for the base image
+    expired_at: 2026-12-23
+  - id: CVE-2026-118899
+    statement: nginx TLS DoS; the proxy has no TLS yet; must be fixed before TLS is enabled in Task 5
+    expired_at: 2026-12-23
