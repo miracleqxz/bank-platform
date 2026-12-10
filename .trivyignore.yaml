@@ -3,6 +3,15 @@ vulnerabilities:
   - id: CVE-2026-124851
     statement: libzstd1 in the python:3.13-slim base image; fixed in Debian deb13u1, waiting for a new base digest
     expired_at: 2026-12-16
+  - id: CVE-2026-136270
+    statement: glibc in the python base image; fixed in Debian deb13u6, waiting for a new base digest
+    expired_at: 2026-12-15
+  - id: CVE-2026-107494
+    statement: OpenSSL QUIC DoS in the python base image; QUIC is not used; fixed in 3.5.10, waiting for a new digest
+    expired_at: 2026-12-15
+  - id: CVE-2026-124709
+    statement: OpenSSL QUIC DoS in the python base image; QUIC is not used; fixed in 3.5.10, waiting for a new digest
+    expired_at: 2026-12-15
   - id: CVE-2026-114613
     statement: msgpack vendored inside pip from the base image; pip is not used at runtime; fixed in pip 26.3
     expired_at: 2026-12-31
