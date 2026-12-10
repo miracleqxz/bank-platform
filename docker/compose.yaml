@@ -284,7 +284,7 @@ services:
       - mq_notifier_password
 
   admin:
-    image: ghcr.io/miracleqxz/bank-platform/admin:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    image: ghcr.io/miracleqxz/bank-platform/admin:13ba4f57b255ecfe538c91e72562059127ab32b5
     deploy:
       resources:
         limits:
@@ -316,8 +316,10 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - db
-      - mq
+      db:
+      mq:
+      admin:
+        ipv4_address: 172.30.10.10
     healthcheck:
       test:
         [
@@ -334,6 +336,45 @@ services:
       - admin_password
       - db_admin_password
       - mq_admin_password
+
+  vpn:
+    image: ghcr.io/miracleqxz/bank-platform/vpn:dd5a6413520fcb232c71946ab3775617c09d6cc1
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: [no-new-privileges]
+    configs:
+      - source: vpn_nft
+        target: /etc/wireguard/vpn.nft
+    secrets:
+      - source: wg0_conf
+        target: /etc/wireguard/wg0.conf
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    ports:
+      - "51820:51820/udp"
+    networks:
+      - edge
+      - admin
+    healthcheck:
+      test: ["CMD", "wg", "show", "wg0"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
 
   proxy:
     image: ghcr.io/miracleqxz/bank-platform/proxy:028236bbe492591e5e7aec9f6a5db8804b67b062
@@ -386,6 +427,11 @@ networks:
     internal: true
   mail:
     internal: true
+  admin:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.10.0/28
 
 volumes:
   postgres-data:
@@ -397,6 +443,8 @@ configs:
     file: ./rabbitmq/rabbitmq.conf
   rabbitmq_topology:
     file: ./rabbitmq/definitions.json
+  vpn_nft:
+    file: ./vpn/vpn.nft
 
 secrets:
   rabbitmq_users:
@@ -421,3 +469,5 @@ secrets:
     file: ./secrets/mq_admin_password.txt
   admin_password:
     file: ./secrets/admin_password.txt
+  wg0_conf:
+    file: ./secrets/wg0.conf
