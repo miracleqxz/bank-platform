@@ -5,6 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --system --no-create-home --uid 10001 --shell /usr/sbin/nologin workeruser
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
