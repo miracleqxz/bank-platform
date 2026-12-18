@@ -1,0 +1,213 @@
+---
+groups:
+  - name: meta
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: Alerting pipeline heartbeat
+          description: >-
+            Always firing. If it stops arriving, Prometheus, Alertmanager
+            or the notification channel is broken.
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus failed to reload its configuration
+          description: Prometheus runs with the previous configuration. Run promtool check config.
+
+      - alert: PrometheusRuleEvaluationFailures
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Rule group {{ $labels.rule_group }} fails to evaluate
+          description: Some alerts in this group cannot fire.
+
+      - alert: PrometheusAlertmanagerUnreachable
+        expr: prometheus_notifications_alertmanagers_discovered < 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus has no Alertmanager
+          description: Alerts are evaluated but not sent.
+
+  - name: availability
+    rules:
+      - alert: ApplicationDown
+        expr: up{job=~"api|transfer-worker|notifier"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: Prometheus cannot scrape {{ $labels.instance }} for 2 minutes.
+
+      - alert: TargetDown
+        expr: up{job!~"api|transfer-worker|notifier"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} target is down"
+          description: Prometheus cannot scrape {{ $labels.instance }} for 5 minutes.
+
+      - alert: EndpointProbeFailed
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} does not respond"
+          description: The blackbox probe fails for 2 minutes. Users cannot reach the site.
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL is down
+          description: postgres-exporter cannot connect to the database.
+
+      - alert: RabbitmqResourceAlarm
+        expr: max(rabbitmq_alarms_memory_used_watermark) > 0 or max(rabbitmq_alarms_free_disk_space_watermark) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: RabbitMQ resource alarm is active
+          description: RabbitMQ blocks publishers until memory or disk is free.
+
+  - name: api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(bank_api_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(bank_api_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: API returns more than 5% errors
+          description: "Current 5xx ratio: {{ $value | humanizePercentage }}."
+
+      - alert: ApiHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(bank_api_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API p95 latency is above 1s
+          description: "Current p95: {{ $value | humanizeDuration }}."
+
+      - alert: ApiTransferPublishFailed
+        expr: increase(bank_api_transfers_requested_total{result="publish_failed"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: API cannot publish transfers to RabbitMQ
+          description: "{{ $value | printf \"%.0f\" }} transfer requests were not queued in the last 5 minutes."
+
+  - name: business
+    rules:
+      - alert: TransfersStuck
+        expr: bank_transfers_pending_stuck > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Transfers are stuck in pending status
+          description: "{{ $value | printf \"%.0f\" }} transfers are pending for more than 1 minute."
+
+      - alert: WorkerDisconnected
+        expr: transfer_worker_rabbitmq_connected == 0 or notifier_rabbitmq_connected == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is not connected to RabbitMQ"
+          description: The consumer does not process messages for 2 minutes.
+
+      - alert: MessagesDeadLettered
+        expr: |
+          sum by (job) (increase(transfer_worker_messages_total{outcome="dead_lettered"}[10m])) > 0
+            or sum by (job) (increase(notifier_messages_total{outcome="dead_lettered"}[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} sent messages to the DLQ"
+          description: >-
+            {{ $value | printf "%.0f" }} messages failed all retries
+            in the last 10 minutes. Check the DLQ.
+
+  - name: host
+    rules:
+      - alert: HostDiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs", mountpoint="/"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs", mountpoint="/"} < 0.10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Host disk has less than 10% free space
+          description: "Free: {{ $value | humanizePercentage }}. Postgres and RabbitMQ stop when the disk is full."
+
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host has less than 10% available memory
+          description: "Available: {{ $value | humanizePercentage }}."
+
+  - name: containers
+    rules:
+      - alert: ContainerOomKilled
+        expr: increase(container_oom_events_total{name!=""}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.container_label_com_docker_compose_service }} was OOM killed"
+          description: The container hit its memory limit.
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          container_memory_working_set_bytes{name!=""}
+            / (container_spec_memory_limit_bytes{name!=""} > 0) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.container_label_com_docker_compose_service }} uses more than 90% of its memory limit"
+          description: "Usage: {{ $value | humanizePercentage }}. Next step is an OOM kill."
+
+      - alert: ContainerCpuThrottled
+        expr: |
+          rate(container_cpu_cfs_throttled_periods_total{name!=""}[5m])
+            / rate(container_cpu_cfs_periods_total{name!=""}[5m]) > 0.25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.container_label_com_docker_compose_service }} is CPU throttled"
+          description: "{{ $value | humanizePercentage }} of CPU periods are throttled. Latency increases."
+
+      - alert: ContainerRestarting
+        expr: changes(container_start_time_seconds{name!=""}[15m]) > 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.container_label_com_docker_compose_service }} restarts often"
+          description: The container restarted more than 2 times in 15 minutes.

@@ -1,0 +1,11 @@
+---
+bank_transfers:
+  query: |
+    SELECT count(*) AS pending_stuck
+    FROM transfers
+    WHERE status = 'pending'
+      AND created_at < now() - interval '1 minute'
+  metrics:
+    - pending_stuck:
+        usage: GAUGE
+        description: Transfers in pending status for more than one minute

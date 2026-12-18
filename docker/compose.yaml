@@ -8,6 +8,9 @@ x-logging: &default-logging
     max-file: "3"
     compress: "true"
 
+include:
+  - observability/compose.yaml
+
 services:
   postgres:
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -38,6 +41,7 @@ services:
       - db_api_password
       - db_worker_password
       - db_admin_password
+      - db_monitor_password
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -79,8 +83,12 @@ services:
     secrets:
       - source: rabbitmq_users
         target: /etc/rabbitmq/definitions/20-users.json
+    ports:
+      - 127.0.0.1:15672:15672
     networks:
       - mq
+      - monitoring
+      - edge
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -113,6 +121,8 @@ services:
       - mailpit-data:/data
     networks:
       - mail
+    ports:
+      - 127.0.0.1:8025:8025
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -121,7 +131,7 @@ services:
       start_period: 10s
 
   migrate:
-    image: ghcr.io/miracleqxz/bank-platform/api:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    image: ghcr.io/miracleqxz/bank-platform/api:d41e105fc50b73a0d459f0817e4de8a10ab80397
     command: ["python", "migrate.py"]
     restart: "no"
     logging: *default-logging
@@ -145,7 +155,7 @@ services:
       - db_migrate_password
 
   api:
-    image: ghcr.io/miracleqxz/bank-platform/api:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    image: ghcr.io/miracleqxz/bank-platform/api:d41e105fc50b73a0d459f0817e4de8a10ab80397
     deploy:
       resources:
         limits:
@@ -176,6 +186,7 @@ services:
       - proxy
       - db
       - mq
+      - monitoring
     healthcheck:
       test:
         [
@@ -193,7 +204,7 @@ services:
       - mq_api_password
 
   transfer-worker:
-    image: ghcr.io/miracleqxz/bank-platform/transfer-worker:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    image: ghcr.io/miracleqxz/bank-platform/transfer-worker:2c28385ac98337cfee77c6694bf87068b6e5e43c
     deploy:
       resources:
         limits:
@@ -225,6 +236,7 @@ services:
     networks:
       - db
       - mq
+      - monitoring
     healthcheck:
       test:
         [
@@ -242,7 +254,7 @@ services:
       - mq_worker_password
 
   notifier:
-    image: ghcr.io/miracleqxz/bank-platform/notifier:08f65a91f1a73b2dfc8aacedc6cded5d8e76908c
+    image: ghcr.io/miracleqxz/bank-platform/notifier:2c28385ac98337cfee77c6694bf87068b6e5e43c
     deploy:
       resources:
         limits:
@@ -268,6 +280,7 @@ services:
     networks:
       - mq
       - mail
+      - monitoring
     healthcheck:
       test:
         [
@@ -284,7 +297,7 @@ services:
       - mq_notifier_password
 
   admin:
-    image: ghcr.io/miracleqxz/bank-platform/admin:13ba4f57b255ecfe538c91e72562059127ab32b5
+    image: ghcr.io/miracleqxz/bank-platform/admin:2c28385ac98337cfee77c6694bf87068b6e5e43c
     deploy:
       resources:
         limits:
@@ -459,6 +472,8 @@ secrets:
     file: ./secrets/db_worker_password.txt
   db_admin_password:
     file: ./secrets/db_admin_password.txt
+  db_monitor_password:
+    file: ./secrets/db_monitor_password.txt
   mq_api_password:
     file: ./secrets/mq_api_password.txt
   mq_worker_password:
