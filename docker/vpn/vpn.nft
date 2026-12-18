@@ -4,6 +4,8 @@ define VPN_IF = "wg0"
 define VPN_PORT = 51820
 define ADMIN_IP = 172.30.10.10
 define ADMIN_PORT = 8000
+define GRAFANA_IP = 172.30.10.11
+define GRAFANA_PORT = 3000
 
 table inet vpn {
 	chain input {
@@ -21,11 +23,12 @@ table inet vpn {
 
 		ct state established,related accept
 		iifname $VPN_IF ip daddr $ADMIN_IP tcp dport $ADMIN_PORT ct state new accept
+		iifname $VPN_IF ip daddr $GRAFANA_IP tcp dport $GRAFANA_PORT ct state new accept
 	}
 
 	chain postrouting {
 		type nat hook postrouting priority srcnat; policy accept;
 
-		iifname $VPN_IF ip daddr $ADMIN_IP masquerade
+		iifname $VPN_IF ip daddr { $ADMIN_IP, $GRAFANA_IP } masquerade
 	}
 }

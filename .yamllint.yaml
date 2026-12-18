@@ -6,3 +6,4 @@ rules:
     check-keys: false
   line-length:
     max: 120
+    allow-non-breakable-inline-mappings: true
