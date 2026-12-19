@@ -5,6 +5,7 @@ x-logging: &default-logging
     max-size: 10m
     max-file: "3"
     compress: "true"
+    labels: "com.docker.compose.service"
 
 services:
   prometheus:
@@ -127,7 +128,7 @@ services:
     security_opt: [no-new-privileges]
     configs:
       - source: blackbox_exporter_config
-        target: /etc/blackbox_exporter/blackbox.yml
+        target: /etc/blackbox_exporter/config.yml
     logging: *default-logging
     networks:
       - monitoring
@@ -286,6 +287,60 @@ services:
     tmpfs:
       - /run:size=32m
 
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    logging: *default-logging
+    stop_grace_period: 30s
+    volumes:
+      - loki_data:/loki
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    configs:
+      - source: loki_config
+        target: /etc/loki/local-config.yaml
+    networks:
+      - monitoring
+
+  fluent-bit:
+    image: fluent/fluent-bit:5.2.2@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+    command:
+      ["/fluent-bit/bin/fluent-bit", "-c", "/etc/fluent-bit/fluent-bit.yaml"]
+    logging: *default-logging
+    stop_grace_period: 30s
+    volumes:
+      - fluent-bit_data:/fluent-bit_data
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: [no-new-privileges]
+    configs:
+      - source: fluent-bit_config
+        target: /etc/fluent-bit/fluent-bit.yaml
+    networks:
+      - monitoring
+    depends_on:
+      - loki
+
 networks:
   monitoring:
     internal: true
@@ -296,6 +351,8 @@ volumes:
   prometheus_data:
   grafana_data:
   alertmanager_data:
+  loki_data:
+  fluent-bit_data:
 
 configs:
   postgres_exporter_config:
@@ -308,6 +365,10 @@ configs:
     file: ./alertmanager/alertmanager.yml
   alerts:
     file: ./prometheus/alert.rules.yml
+  loki_config:
+    file: ./loki/loki.yml
+  fluent-bit_config:
+    file: ./fluent-bit/fluent-bit.yaml
 
 secrets:
   grafana_admin_password:

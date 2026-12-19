@@ -211,3 +211,41 @@ groups:
         annotations:
           summary: "{{ $labels.container_label_com_docker_compose_service }} restarts often"
           description: The container restarted more than 2 times in 15 minutes.
+
+  - name: logging
+    rules:
+      - alert: FluentBitOutputErrors
+        expr: sum by (job) (rate(fluentbit_output_errors_total[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Fluent Bit cannot deliver logs to Loki
+          description: Logs wait in the disk buffer. They are lost when the buffer or Docker log rotation is full.
+
+      - alert: FluentBitLogsDropped
+        expr: |
+          sum by (job) (increase(fluentbit_output_dropped_records_total[10m])) > 0
+            or sum by (job) (increase(fluentbit_output_retries_failed_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Fluent Bit dropped log records
+          description: "{{ $value | printf \"%.0f\" }} records were lost in the last 10 minutes."
+
+      - alert: FluentBitBufferAlmostFull
+        expr: min by (job) (fluentbit_output_chunk_available_capacity_percent) < 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Fluent Bit disk buffer is almost full
+          description: "Free capacity: {{ $value | printf \"%.0f\" }}%. Loki is down or too slow."
+
+      - alert: LokiDiscardingLogs
+        expr: sum by (reason) (increase(loki_discarded_samples_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loki rejects logs: {{ $labels.reason }}"
+          description: "{{ $value | printf \"%.0f\" }} lines were rejected in the last 10 minutes. Check limits_config."

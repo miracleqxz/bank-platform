@@ -7,6 +7,7 @@ x-logging: &default-logging
     max-size: 10m
     max-file: "3"
     compress: "true"
+    labels: "com.docker.compose.service"
 
 include:
   - observability/compose.yaml
