@@ -165,6 +165,7 @@ services:
         reservations:
           cpus: "0.5"
           memory: 128M
+      replicas: 2
     restart: unless-stopped
     logging: *default-logging
     stop_grace_period: 30s
@@ -214,6 +215,7 @@ services:
         reservations:
           cpus: "0.25"
           memory: 64M
+      replicas: 2
     restart: unless-stopped
     logging: *default-logging
     stop_grace_period: 30s
