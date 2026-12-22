@@ -42,13 +42,26 @@ groups:
   - name: availability
     rules:
       - alert: ApplicationDown
-        expr: up{job=~"api|transfer-worker|notifier"} == 0
+        expr: |
+          sum by (job) (up{job=~"api|transfer-worker|notifier"}) == 0
+            or absent(up{job="api"})
+            or absent(up{job="transfer-worker"})
+            or absent(up{job="notifier"})
         for: 2m
         labels:
           severity: critical
         annotations:
           summary: "{{ $labels.job }} is down"
-          description: Prometheus cannot scrape {{ $labels.instance }} for 2 minutes.
+          description: No replica of {{ $labels.job }} answers for 2 minutes.
+
+      - alert: ApplicationDegraded
+        expr: count by (job) (up{job=~"api|transfer-worker"} == 1) < 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} runs with fewer replicas than expected"
+          description: "Healthy replicas: {{ $value }} of 2. The service has no redundancy."
 
       - alert: TargetDown
         expr: up{job!~"api|transfer-worker|notifier"} == 0
@@ -130,13 +143,15 @@ groups:
           description: "{{ $value | printf \"%.0f\" }} transfers are pending for more than 1 minute."
 
       - alert: WorkerDisconnected
-        expr: transfer_worker_rabbitmq_connected == 0 or notifier_rabbitmq_connected == 0
+        expr: |
+          sum by (job) (transfer_worker_rabbitmq_connected) == 0
+            or sum by (job) (notifier_rabbitmq_connected) == 0
         for: 2m
         labels:
           severity: critical
         annotations:
           summary: "{{ $labels.job }} is not connected to RabbitMQ"
-          description: The consumer does not process messages for 2 minutes.
+          description: No replica of {{ $labels.job }} consumes messages for 2 minutes.
 
       - alert: MessagesDeadLettered
         expr: |
