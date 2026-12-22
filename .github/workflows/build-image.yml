@@ -69,3 +69,69 @@ jobs:
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH"
           trivyignores: .trivyignore.yaml
+
+  bump:
+    name: Update deploy pull request
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-images
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      ENV_FILE: docker/.env
+      IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: ${{ vars.DEPLOYER_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set every tag to the newest built image
+        run: |
+          grep -E '^[A-Z_]+_TAG=' "$ENV_FILE" | cut -d= -f1 | while read -r key; do
+            service="$(echo "${key%_TAG}" | tr 'A-Z_' 'a-z-')"
+            sha="$(git log -1 --format=%H -- "app/$service" .github/workflows/build-image.yml)"
+            if docker buildx imagetools inspect "$IMAGE_PREFIX/$service:$sha" > /dev/null 2>&1; then
+              sed -i "s/^${key}=.*/${key}=${sha}/" "$ENV_FILE"
+            else
+              echo "::notice::$service:$sha is not in GHCR yet, keeping the current tag"
+            fi
+          done
+          git diff -- "$ENV_FILE"
+
+      - name: Open or update deploy pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: deploy/images
+          base: main
+          add-paths: ${{ env.ENV_FILE }}
+          commit-message: "deploy: update image tags"
+          title: "deploy: update image tags"
+          body: |
+            Every tag points to the newest image built from main.
+            Merge to deploy, revert to roll back.
+          delete-branch: true
