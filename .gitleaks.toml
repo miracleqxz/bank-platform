@@ -7,5 +7,5 @@ targetRules = ["generic-api-key"]
 regexTarget = "line"
 regexes = [
   '''ghcr\.io/miracleqxz/bank-platform/[a-z-]+:[0-9a-f]{40}\b''',
-  '''^[A-Z_]+_TAG=[0-9a-f]{40}$''',
+  '''\b[A-Z_]+_TAG=[0-9a-f]{40}\b''',
 ]
