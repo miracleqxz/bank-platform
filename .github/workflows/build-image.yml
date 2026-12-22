@@ -8,6 +8,10 @@ on:
         description: "Service directory name under app/"
         required: true
         type: string
+    secrets:
+      DEPLOYER_PRIVATE_KEY:
+        description: "Private key of the GitHub App that opens the deploy pull request"
+        required: true
 jobs:
   build:
     name: Build ${{ inputs.service }} image

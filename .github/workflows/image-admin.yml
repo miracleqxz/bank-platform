@@ -22,3 +22,5 @@ jobs:
     uses: ./.github/workflows/build-image.yml
     with:
       service: admin
+    secrets:
+      DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
