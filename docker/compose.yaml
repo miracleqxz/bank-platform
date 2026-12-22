@@ -132,7 +132,7 @@ services:
       start_period: 10s
 
   migrate:
-    image: ghcr.io/miracleqxz/bank-platform/api:d41e105fc50b73a0d459f0817e4de8a10ab80397
+    image: ghcr.io/miracleqxz/bank-platform/api:${API_TAG:?API_TAG is not set}
     command: ["python", "migrate.py"]
     restart: "no"
     logging: *default-logging
@@ -156,7 +156,7 @@ services:
       - db_migrate_password
 
   api:
-    image: ghcr.io/miracleqxz/bank-platform/api:d41e105fc50b73a0d459f0817e4de8a10ab80397
+    image: ghcr.io/miracleqxz/bank-platform/api:${API_TAG:?API_TAG is not set}
     deploy:
       resources:
         limits:
@@ -206,7 +206,7 @@ services:
       - mq_api_password
 
   transfer-worker:
-    image: ghcr.io/miracleqxz/bank-platform/transfer-worker:2c28385ac98337cfee77c6694bf87068b6e5e43c
+    image: ghcr.io/miracleqxz/bank-platform/transfer-worker:${TRANSFER_WORKER_TAG:?TRANSFER_WORKER_TAG is not set}
     deploy:
       resources:
         limits:
@@ -257,7 +257,7 @@ services:
       - mq_worker_password
 
   notifier:
-    image: ghcr.io/miracleqxz/bank-platform/notifier:2c28385ac98337cfee77c6694bf87068b6e5e43c
+    image: ghcr.io/miracleqxz/bank-platform/notifier:${NOTIFIER_TAG:?NOTIFIER_TAG is not set}
     deploy:
       resources:
         limits:
@@ -300,7 +300,7 @@ services:
       - mq_notifier_password
 
   admin:
-    image: ghcr.io/miracleqxz/bank-platform/admin:2c28385ac98337cfee77c6694bf87068b6e5e43c
+    image: ghcr.io/miracleqxz/bank-platform/admin:${ADMIN_TAG:?ADMIN_TAG is not set}
     deploy:
       resources:
         limits:
@@ -354,7 +354,7 @@ services:
       - mq_admin_password
 
   vpn:
-    image: ghcr.io/miracleqxz/bank-platform/vpn:dd5a6413520fcb232c71946ab3775617c09d6cc1
+    image: ghcr.io/miracleqxz/bank-platform/vpn:${VPN_TAG:?VPN_TAG is not set}
     deploy:
       resources:
         limits:
@@ -393,7 +393,7 @@ services:
       start_period: 15s
 
   proxy:
-    image: ghcr.io/miracleqxz/bank-platform/proxy:028236bbe492591e5e7aec9f6a5db8804b67b062
+    image: ghcr.io/miracleqxz/bank-platform/proxy:${PROXY_TAG:?PROXY_TAG is not set}
     deploy:
       resources:
         limits:
