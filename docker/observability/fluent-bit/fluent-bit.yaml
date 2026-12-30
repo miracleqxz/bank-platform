@@ -37,6 +37,14 @@ pipeline:
 
     - name: modify
       match: docker.*
+      rename: com.docker.compose.project project
+
+    - name: grep
+      match: docker.*
+      regex: project ^bank$
+
+    - name: modify
+      match: docker.*
       rename: com.docker.compose.service service
 
     - name: parser
@@ -51,7 +59,7 @@ pipeline:
       host: loki
       port: 3100
       labels: service=$service, stream=$stream, level=$level
-      remove_keys: service, stream
+      remove_keys: service, stream, project
       line_format: json
       drop_single_key: raw
       retry_limit: no_limits
