@@ -57,6 +57,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52
+    hostname: rabbitmq
     deploy:
       resources:
         limits:
@@ -81,6 +82,8 @@ services:
         target: /etc/rabbitmq/conf.d/10-bank.conf
       - source: rabbitmq_topology
         target: /etc/rabbitmq/definitions/10-topology.json
+      - source: rabbitmq_plugins
+        target: /etc/rabbitmq/enabled_plugins
     secrets:
       - source: rabbitmq_users
         target: /etc/rabbitmq/definitions/20-users.json
@@ -122,8 +125,6 @@ services:
       - mailpit-data:/data
     networks:
       - mail
-    ports:
-      - 127.0.0.1:8025:8025
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -160,6 +161,7 @@ services:
     deploy:
       resources:
         limits:
+          pids: 128
           cpus: "2"
           memory: 256M
         reservations:
@@ -459,6 +461,8 @@ configs:
     file: ./rabbitmq/rabbitmq.conf
   rabbitmq_topology:
     file: ./rabbitmq/definitions.json
+  rabbitmq_plugins:
+    file: ./rabbitmq/enabled_plugins
   vpn_nft:
     file: ./vpn/vpn.nft
 
